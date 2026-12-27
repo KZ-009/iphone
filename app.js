@@ -48,10 +48,13 @@
   }
   function setPlace(p) { place = p; save('place', p); day = null; $('#q').value = ''; listCities(CITIES); if ($('#settings').open) $('#settings').close(); refresh(); }
 
+  const pic = i => i.own ? `<span class="photo${i.own.cut ? ' cut' : ''}"><img src="${i.own.img}" alt=""></span>` : garment(i.shape, i.hex, i.name);
   function stage(items) {
     const g = s => items.find(i => i.slot === s), o = g('アウター'), out = [];
-    const put = (i, x, y, w) => i && out.push(`<div style="left:${x}%;top:${y}px;width:${w}%">${garment(i.shape, i.hex)}</div>`);
+    const put = (i, x, y, w) => i && out.push(`<div style="left:${x}%;top:${y}px;width:${w}%">${pic(i)}</div>`);
     const acc = items.filter(i => i.slot === '小物').slice(0, 3);
+    // 背景つきの写真は重ねると隠れるので、並べて見せる
+    if (items.some(i => i.own && !i.own.cut)) return `<section class="tiles">${items.map(i => `<div>${pic(i)}</div>`).join('')}</section>`;
     if (o) { put(g('ボトムス'), 49, 146, 40); put(g('トップス'), 43, 8, 42); put(o, 3, 10, 47); put(g('靴'), 5, 218, 30); acc.forEach((a, n) => put(a, [83, 34, 83][n], [28, 238, 128][n], n === 1 ? 17 : 15)); }
     else { put(g('ボトムス'), 48, 136, 42); put(g('トップス'), 8, 14, 50); put(g('靴'), 12, 204, 34); acc.forEach((a, n) => put(a, [66, 84, 84][n], [14, 60, 160][n], n ? 14 : 22)); }
     return out.join('');
@@ -78,7 +81,7 @@
     if (!win.length) { M.innerHTML = `<div class="empty"><p>${busy ? '天気を読み込んでいます…' : error || 'この日の予報がまだありません。'}</p>${busy ? '' : retry}</div>`; return; }
 
     const seed = n => date + '#' + n;
-    let fit = Outfit.suggest(win, prefs, seed(shuffle));
+    const fit = Outfit.suggest(win, prefs, seed(shuffle), Closet.items), any = Closet.items.length > 0;
     const s = fit.summary, temps = all.map(x => x.temp), r = Math.round;
     // 代表の天気: 雨・雪が降るならそれを優先し、それ以外は外出時間の中央
     const worst = win.reduce((a, b) => b.code > a.code ? b : a), mid = win[win.length >> 1];
@@ -94,13 +97,13 @@
       <h1>${fit.headline}</h1>
       <div class="now">${w.svg}<p><b>${r(Math.max(...temps))}° / ${r(Math.min(...temps))}°</b> ${w.name}<br><small>${label} ${start}時〜${prefs.to}時の体感 ${r(s.low)}〜${r(s.high)}°</small></p></div>
       <section class="card" aria-label="コーデ"><div class="stage">${stage(fit.items)}</div>
-        <ul class="items">${fit.items.map(i => `<li><span class="slot">${i.slot}</span><div><b>${i.colorName}の${i.name}</b><span class="why">${i.why}</span></div></li>`).join('')}</ul></section>
-      <button class="wide" data-a="shuffle">別のコーデを見る</button>
+        <ul class="items">${fit.items.map(i => `<li><span class="slot">${i.slot}</span><div><b>${i.colorName}の${i.name}</b>${any && !i.own ? '<span class="tag">手持ちにない例</span>' : ''}<span class="why">${i.why}</span></div></li>`).join('')}</ul></section>
+      <button class="wide" data-a="shuffle">別のコーデを見る</button><p id="shuffleMsg" class="msg" role="status"></p>
       ${fit.tips.length ? `<ul class="tips">${fit.tips.map(t => `<li>${t}</li>`).join('')}</ul>` : ''}
       <section class="hours"><h2>1時間ごとの天気</h2><div class="scroll" tabindex="0" role="group" aria-label="1時間ごとの天気">${strip.map(x => { const k = weather(x.code);
         return `<div class="hour${x.h >= start && x.h <= prefs.to ? ' out' : ''}">${x.h}時${k.svg.replace('aria-hidden="true"', `role="img" aria-label="${k.name}"`)}<b>${r(x.temp)}°</b><small>体感${r(x.feels)}°</small><small class="p">${x.prob ?? '–'}%</small></div>`; }).join('')}</div>
         <p class="sub">背景がついた部分が外出する時間、%は降水確率です。</p></section>`;
-    render.next = () => { const cur = fit.signature; let n = shuffle, t = 0; do { n++; } while (Outfit.suggest(win, prefs, seed(n)).signature === cur && ++t < 30); shuffle = n; };
+    render.next = () => { for (let n = shuffle + 1; n < shuffle + 40; n++) if (Outfit.suggest(win, prefs, seed(n), Closet.items).signature !== fit.signature) { shuffle = n; return true; } return false; };
   }
 
   function listCities(list) {
@@ -132,7 +135,7 @@
   $('#main').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.day) { day = b.dataset.day; shuffle = 0; return render(); }
-    ({ gps: locate, settings: openSettings, retry: refresh, shuffle() { render.next(); render(); document.querySelector('[data-a=shuffle]').focus({ preventScroll: true }); document.querySelector('.card').scrollIntoView({ block: 'nearest' }); } })[b.dataset.a]?.();
+    ({ gps: locate, settings: openSettings, retry: refresh, shuffle() { if (!render.next()) { $('#shuffleMsg').textContent = '今日の天気に合う手持ちの服は、この組み合わせだけです。服を追加すると候補が増えます。'; return; } render(); document.querySelector('[data-a=shuffle]').focus({ preventScroll: true }); document.querySelector('.card').scrollIntoView({ block: 'nearest' }); } })[b.dataset.a]?.();
   });
   const opts = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => `<option value="${a + i}">${a + i}時</option>`).join('');
   $('#from').innerHTML = opts(0, 22); $('#to').innerHTML = opts(1, 23);
@@ -149,6 +152,66 @@
     if (document.hidden || !place) return;
     if (!data || Date.now() - data.at > 18e5) { day = null; refresh(); } else render();
   });
+
+  /* 手持ちの服 */
+  const C = $('#closet'), say = (id, t) => { $(id).textContent = t; };
+  let edit = null;
+  const slotOf = t => Object.keys(Outfit.CATALOG).find(k => Outfit.CATALOG[k].some(i => i.name === t));
+  $('#type').innerHTML = '<option value="">選んでください</option>' + Object.entries(Outfit.CATALOG).map(([k, v]) => `<optgroup label="${k}">${v.map(i => `<option>${i.name}</option>`).join('')}</optgroup>`).join('');
+  $('#colors').innerHTML = Object.entries(Outfit.COLORS).map(([k, v]) => `<label><input type="radio" name="color" value="${k}" required><i style="background:${v[1]}"></i><span>${v[0]}</span></label>`).join('');
+  function showList(msg = '') {
+    edit = null; $('#editView').hidden = true; $('#listView').hidden = false; say('#closetMsg', msg);
+    $('#clothes').innerHTML = Closet.items.length ? Object.keys(Outfit.CATALOG).map(k => { const a = Closet.items.filter(i => slotOf(i.type) === k);
+      return a.length ? `<h3>${k}</h3><div class="grid">${a.map(i => `<button type="button" data-id="${i.id}">${pic({ own: i })}<span>${Outfit.COLORS[i.color][0]}の${i.type}</span></button>`).join('')}</div>` : ''; }).join('')
+      : '<p>まだ登録がありません。よく着る服から追加すると、天気に合うものを優先して提案します。</p>';
+    C.scrollTop = 0;
+  }
+  function showEdit(x) {
+    edit = Object.assign({}, x); $('#listView').hidden = true; $('#editView').hidden = false; $('#del').hidden = !x.id; say('#editMsg', '');
+    $('#type').value = x.type || ''; $('#editView').querySelectorAll('[name=color]').forEach(r => { r.checked = r.value === x.color; }); preview(); C.scrollTop = 0;
+  }
+  const preview = () => { $('#preview').innerHTML = edit.img ? pic({ own: edit }) : '<p>服の写真を選んでください</p>'; };
+  async function usePhoto(blob) {
+    const target = edit; if (!blob || !target) return; say('#editMsg', '写真を読み込んでいます…');
+    try { const r = await Closet.prepare(blob); if (edit !== target) return; Object.assign(edit, r); preview(); document.querySelector(`[name=color][value=${r.color}]`).checked = true; say('#editMsg', '色は写真から推定しました。違っていたら選び直してください。'); }
+    catch { if (edit === target) say('#editMsg', 'この写真は読み込めませんでした。別の写真を選んでください。'); }
+  }
+  $('#photo').onchange = e => { const f = e.target.files[0]; e.target.value = ''; usePhoto(f); };
+  $('#backup').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try { const n = await Closet.import(f); showList(`${n}着を読み込みました。`); } catch { say('#closetMsg', '読み込めませんでした。このアプリで書き出したファイルを選んでください。'); } };
+  $('#editView').addEventListener('submit', async e => {
+    e.preventDefault(); if (!edit) return;
+    if (!edit.img) return say('#editMsg', '先に服の写真を選んでください。');
+    const x = Object.assign({}, edit, { id: edit.id || Date.now().toString(36) + Math.random().toString(36).slice(2, 8), type: $('#type').value, color: $('#editView [name=color]:checked').value });
+    try { await Closet.put(x); showList('保存しました。'); } catch { say('#editMsg', '保存できませんでした。iPhoneの空き容量を確認してください。'); }
+  });
+  C.addEventListener('close', () => { shuffle = 0; render(); });
+  C.addEventListener('click', async e => {
+    if (e.target === C) return C.close();
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.id) return showEdit(Closet.items.find(i => i.id === b.dataset.id));
+    switch (b.dataset.c) {
+      case 'close': return C.close();
+      case 'new': return showEdit({});
+      case 'back': return showList();
+      case 'photo': return $('#photo').click();
+      case 'import': return $('#backup').click();
+      case 'paste':
+        try { for (const it of await navigator.clipboard.read()) { const t = it.types.find(t => t.startsWith('image/')); if (t) return usePhoto(await it.getType(t)); } say('#editMsg', 'コピーされた画像がありません。'); }
+        catch { say('#editMsg', '貼り付けできませんでした。「写真を選ぶ」を使ってください。'); } return;
+      case 'delete':
+        if (edit?.id && confirm('この服を削除しますか?')) try { await Closet.remove(edit.id); showList('削除しました。'); } catch { say('#editMsg', '削除できませんでした。'); } return;
+      case 'export': {
+        if (!Closet.items.length) return say('#closetMsg', '書き出す服がまだありません。');
+        const f = Closet.export();
+        if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); } catch (x) { if (x.name !== 'AbortError') say('#closetMsg', '書き出せませんでした。もう一度お試しください。'); } return; }
+        const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      }
+    }
+  });
+  $('#openCloset').onclick = () => { showList(); C.showModal(); };
+
   sync(); listCities(CITIES); refresh();
+  Closet.load().then(() => { if (Closet.items.length) render(); }).catch(() => {});
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

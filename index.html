@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com; object-src 'none'; base-uri 'none'; form-action 'self'">
 <title>きょうのコーデ</title>
 <meta name="description" content="天気予報から、その日の服装を提案します。">
 <meta name="theme-color" content="#d5e6f0" media="(prefers-color-scheme: light)">
@@ -11,14 +12,15 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <header>
   <button id="place" class="place" type="button"></button>
+  <div class="acts"><button id="openCloset" class="pill" type="button">手持ちの服</button>
   <button id="openSettings" class="iconbtn" type="button" aria-label="設定">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.600"/><circle cx="8" cy="17" r="2.600"/></svg>
-  </button>
+  </button></div>
 </header>
 <main id="main" aria-live="polite"></main>
 <footer>天気データ: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>(CC BY 4.0)</footer>
@@ -41,6 +43,29 @@
     <fieldset><legend>外出する時間</legend><div class="times"><select id="from" aria-label="出かける時刻"></select><span>から</span><select id="to" aria-label="帰る時刻"></select><span>まで</span></div></fieldset>
   </form>
 </dialog>
-<script src="outfit.js"></script><script src="art.js"></script><script src="app.js"></script>
+
+<dialog id="closet" aria-labelledby="ct">
+  <div class="dhead"><h2 id="ct">手持ちの服</h2><button class="done" type="button" data-c="close">完了</button></div>
+  <div id="listView">
+    <button class="wide" type="button" data-c="new">服を追加</button>
+    <p id="closetMsg" class="msg" role="status"></p>
+    <div id="clothes"></div>
+    <p class="sub">写真はこの端末の中だけに保存されます。アプリを削除すると写真も消えるので、ときどき書き出しておくと安心です。</p>
+    <div class="row"><button type="button" class="wide alt" data-c="export">書き出す</button><button type="button" class="wide alt" data-c="import">読み込む</button></div>
+    <input id="backup" type="file" accept=".json,application/json" hidden>
+  </div>
+  <form id="editView" hidden>
+    <div id="preview" class="preview"></div>
+    <div class="row"><button type="button" class="wide alt" data-c="photo">写真を選ぶ</button><button type="button" class="wide alt" data-c="paste">貼り付け</button></div>
+    <input id="photo" type="file" accept="image/*" hidden>
+    <p id="editMsg" class="msg" role="status"></p>
+    <details><summary>背景を消してきれいに見せるには</summary><p>「写真」アプリで服を長押しし、「コピー」を選んでから、ここで「貼り付け」を押します。</p></details>
+    <fieldset><legend><label for="type">種類</label></legend><select id="type" required></select></fieldset>
+    <fieldset><legend>色</legend><div id="colors" class="colors"></div></fieldset>
+    <button class="wide" type="submit">保存</button>
+    <div class="row"><button type="button" class="wide alt" data-c="back">やめる</button><button type="button" class="wide alt danger" data-c="delete" id="del">削除</button></div>
+  </form>
+</dialog>
+<script src="outfit.js?v=2"></script><script src="art.js?v=2"></script><script src="closet.js?v=2"></script><script src="app.js?v=2"></script>
 </body>
 </html>

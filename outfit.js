@@ -64,6 +64,10 @@
     { name: 'レインブーツ', shape: 'boot', temp: [-99, 99], taste: 'ck', wet: 'only' }
   ];
 
+  const EXTRAS = [['傘', 'umbrella'], ['折りたたみ傘', 'umbrella'], ['レインコート', 'coat'], ['マフラー', 'muffler'], ['手袋', 'gloves'], ['帽子', 'cap']].map(([name, shape]) => ({ name, shape }));
+  const CATALOG = { 'トップス': TOPS, 'ボトムス': BOTTOMS, 'アウター': OUTERS, '靴': SHOES, '小物': EXTRAS };
+  const typeOf = name => Object.values(CATALOG).flat().find(i => i.name === name);
+
   const isSnow = c => (c >= 71 && c <= 77) || c === 85 || c === 86;
   const hash = s => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822519); return (h ^ h >>> 13) >>> 0; };
 
@@ -78,17 +82,27 @@
     };
   }
 
-  function suggest(hours, prefs, seed) {
+  /* closet: 手持ちの服 [{id,type,color,img,cut}]。条件に合うものがあれば優先して選ぶ */
+  function suggest(hours, prefs, seed, closet = []) {
     const s = summarize(hours);
     const mean = s.mean + prefs.bias, low = s.low + prefs.bias, chill = (mean + low) / 2;
     const wet = s.snow || s.prob >= 60 || s.rain >= 1;
+    const pale = c => c === 'white' || c === 'ivory';
+    let topColor = null;
     const pick = (list, t, slot) => {
+      // 手持ちの服は種類やテイストで絞らず、気温の幅も2°ゆるめる
+      let own = closet.map(x => ({ x, i: list.find(i => i.name === x.type) })).filter(({ i }) => i && t >= i.temp[0] - 2 && t < i.temp[1] + 2 &&
+        !(i.wet === 'no' && wet) && !(i.wet === 'only' && !wet) && !(i.calm && s.wind >= 8));
+      const prefer = f => { const a = own.filter(f); if (a.length) own = a; };
+      if (slot === 'bottom') { if (wet) prefer(o => !pale(o.x.color)); prefer(o => o.x.color !== topColor); }
+      if (own.length) { const o = own[hash(seed + slot) % own.length]; if (slot === 'top') topColor = o.x.color; return Object.assign({}, o.i, { own: o.x }); }
       const ok = list.filter(i => t >= i.temp[0] && t < i.temp[1] && i.taste.includes(prefs.taste) &&
         (!i.w || prefs.fit !== 'm') && !(i.wet === 'no' && wet) && !(i.wet === 'only' && !wet) && !(i.calm && s.wind >= 8));
       return ok.length ? ok[hash(seed + slot) % ok.length] : null;
     };
     const scheme = SCHEMES[hash(seed + 'color') % SCHEMES.length];
     const paint = (item, n) => {
+      if (item.own) return { name: item.name, shape: item.shape, colorName: COLORS[item.own.color][0], hex: COLORS[item.own.color][1], own: item.own };
       let c = item.color || scheme[n];
       if (n === 2 && wet && (c === 'white' || c === 'ivory')) c = 'charcoal'; // 雨の日に白系ボトムスは避ける
       return { name: item.name, shape: item.shape, colorName: COLORS[c][0], hex: COLORS[c][1] };
@@ -100,10 +114,13 @@
     const carry = !!outer && mean >= 20;
     add('アウター', outer, 0, carry ? '日中は脱いで持ち歩き。冷える時間に' : `体感${r(s.low)}°まで下がる時間に備えて`);
     add('トップス', pick(TOPS, mean, 'top'), 1, `外出中の体感は平均${r(s.mean)}°`);
-    add('ボトムス', pick(BOTTOMS, mean, 'bottom'), 2, wet ? '雨はねが目立ちにくい色' : s.wind >= 8 ? '風が強くても動きやすい形' : '気温に合う厚みで');
+    add('ボトムス', pick(BOTTOMS, mean, 'bottom'), 2, wet ? '雨の日の気温に合う厚みで' : s.wind >= 8 ? '風が強くても動きやすい形' : '気温に合う厚みで');
     add('靴', pick(SHOES, mean, 'shoes'), 3, s.snow ? '雪で滑りにくい靴底のものを' : wet ? '足元がぬれる予報' : '路面は乾いている見込み');
 
-    const extra = (name, shape, why, slot = '小物') => add(slot, { name, shape }, 4, why);
+    const extra = (name, shape, why, slot = '小物') => {
+      const mine = closet.filter(x => x.type === name);
+      add(slot, { name, shape, own: mine[hash(seed + name) % (mine.length || 1)] }, 4, why);
+    };
     if (wet) extra(s.wind >= 10 ? 'レインコート' : '傘', s.wind >= 10 ? 'coat' : 'umbrella', s.wind >= 10 ? '風が強く、傘は差しにくい' : `降水確率は最大${s.prob}%`);
     else if (s.prob >= 30) extra('折りたたみ傘', 'umbrella', `降水確率は最大${s.prob}%`);
     if (chill < 7) extra('マフラー', 'muffler', '首元を温めると体感が変わります');
@@ -125,8 +142,8 @@
       carry ? '日中は軽く、羽織りを1枚持って' : mean >= 21 ? '上着なしで過ごせる陽気' :
       mean >= 16 ? '軽い羽織りでちょうどいい' : mean >= 11 ? 'ひんやり。上着を着て出かけよう' :
       mean >= 5 ? '寒い日。しっかりした上着で' : 'とても寒い日。しっかり重ね着を';
-    return { summary: s, items, tips, headline, wet, signature: items.map(i => i.name + i.colorName).join('|') };
+    return { summary: s, items, tips, headline, wet, signature: items.map(i => i.name + i.colorName + (i.own ? i.own.id : '')).join('|') };
   }
-  root.Outfit = { suggest, summarize, isSnow };
+  root.Outfit = { suggest, summarize, isSnow, COLORS, CATALOG, typeOf };
   if (typeof module !== 'undefined') module.exports = root.Outfit;
 })(typeof window !== 'undefined' ? window : globalThis);

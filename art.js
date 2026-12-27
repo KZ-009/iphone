@@ -1,7 +1,7 @@
 /* 服と天気のイラスト(SVG) */
 (function () {
   const L = 'fill="none" stroke="rgba(20,30,40,.38)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"';
-  const p = d => `<path class="f" d="${d}"/>`, l = d => `<path ${L} d="${d}"/>`;
+  const p = d => `<path class="f" d="${d}"/><path d="${d}" fill="url(#TEX)"/><path d="${d}" fill="url(#g-shade)"/>`, l = d => `<path ${L} d="${d}"/>`;
   const body = 'M36 14 L22 21 L6 82 L20 86 L28 52 L28 100 L72 100 L72 52 L80 86 L94 82 L78 21 L64 14 Q50 24 36 14Z';
   const short = 'M36 14 L20 21 L6 44 L20 53 L28 46 L28 98 L72 98 L72 46 L80 53 L94 44 L80 21 L64 14 Q50 26 36 14Z';
   const open = 'M36 12 L20 20 L6 84 L20 88 L27 54 L27 102 L73 102 L73 54 L80 88 L94 84 L80 20 L64 12 L50 30Z';
@@ -35,7 +35,13 @@
     gloves: p('M34 100 H62 V74 L74 58 Q76 48 67 50 L62 58 V24 Q60 16 55 22 V18 Q50 10 46 19 Q40 14 38 24 Q32 22 32 32Z') + l('M34 86 H62') + l('M46 22 V48 M55 22 V48 M38 26 V48'),
     cap: p('M20 62 Q20 26 52 26 Q80 28 80 62 Q98 66 96 74 Q60 64 20 66Z') + l('M20 62 Q50 54 80 62') + l('M52 26 Q42 40 44 57')
   };
-  window.garment = (shape, hex) => `<svg viewBox="0 0 100 120" aria-hidden="true" style="--g:${hex}">${S[shape]}</svg>`;
+  // 布の陰影と織り目。素材は服の名前から決める
+  const line = (id, w, h, d, o) => `<pattern id="t-${id}" width="${w}" height="${h}" patternUnits="userSpaceOnUse"><path d="${d}" fill="none" stroke="#fff" stroke-opacity="${o}" stroke-width=".5"/><path d="${d}" transform="translate(.6 .5)" fill="none" stroke="#000" stroke-opacity="${o * .8}" stroke-width=".5"/></pattern>`;
+  document.body.insertAdjacentHTML('afterbegin', `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <linearGradient id="g-shade" x1="0" y1="0" x2="1" y2=".25"><stop offset="0" stop-color="#000" stop-opacity=".2"/><stop offset=".22" stop-color="#fff" stop-opacity=".16"/><stop offset=".45" stop-color="#000" stop-opacity=".05"/><stop offset=".62" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity=".24"/></linearGradient>
+    ${line('plain', 2, 2, 'M0 1H2M1 0V2', .1)}${line('twill', 2.4, 2.4, 'M0 2.4L2.4 0', .3)}${line('knit', 3, 3, 'M0 0L1.500 2L3 0', .42)}${line('cord', 2.6, 4, 'M1.300 0V4', .5)}</defs></svg>`);
+  const texture = n => /ニット|カーディガン|マフラー|手袋/.test(n) ? 'knit' : /デニム|チノ|トレンチ|ウール/.test(n) ? 'twill' : /コーデュロイ/.test(n) ? 'cord' : 'plain';
+  window.garment = (shape, hex, name = '') => `<svg viewBox="0 0 100 120" aria-hidden="true" style="--g:${hex}">${S[shape].replaceAll('#TEX', '#t-' + texture(name))}</svg>`;
 
   const cloud = (y, c = 'var(--cloud)') => `<path transform="translate(0 ${y})" fill="${c}" d="M9 23a5.5 5.5 0 0 1 .6-11A7.5 7.5 0 0 1 24 13.500a4.800 4.800 0 0 1-.5 9.500Z"/>`;
   const sun = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="var(--sun)"/>`;
