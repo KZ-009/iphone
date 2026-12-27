@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>きょうのコーデ</title>
+<meta name="description" content="天気予報から、その日の服装を提案します。">
+<meta name="theme-color" content="#d5e6f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121b22" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="きょうのコーデ">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <button id="place" class="place" type="button"></button>
+  <button id="openSettings" class="iconbtn" type="button" aria-label="設定">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.600"/><circle cx="8" cy="17" r="2.600"/></svg>
+  </button>
+</header>
+<main id="main" aria-live="polite"></main>
+<footer>天気データ: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>(CC BY 4.0)</footer>
+
+<dialog id="settings" aria-labelledby="st">
+  <form method="dialog">
+    <div class="dhead"><h2 id="st">設定</h2><button class="done" value="ok">完了</button></div>
+    <fieldset><legend>場所</legend>
+      <button type="button" id="useGps" class="wide">現在地を使う</button>
+      <input id="q" type="search" placeholder="都市名で探す(例: 横浜)" aria-label="都市名で探す" autocomplete="off" enterkeyhint="search">
+      <p id="placeMsg" class="msg" role="status"></p>
+      <ul id="cities"></ul>
+    </fieldset>
+    <fieldset><legend>暑さ・寒さの感じ方</legend><div class="seg" data-pref="bias">
+      <label><input type="radio" name="bias" value="-3"><span>寒がり</span></label><label><input type="radio" name="bias" value="0"><span>ふつう</span></label><label><input type="radio" name="bias" value="3"><span>暑がり</span></label></div></fieldset>
+    <fieldset><legend>服の種類</legend><div class="seg">
+      <label><input type="radio" name="fit" value="m"><span>メンズ</span></label><label><input type="radio" name="fit" value="w"><span>レディース</span></label></div></fieldset>
+    <fieldset><legend>テイスト</legend><div class="seg">
+      <label><input type="radio" name="taste" value="c"><span>カジュアル</span></label><label><input type="radio" name="taste" value="k"><span>きれいめ</span></label></div></fieldset>
+    <fieldset><legend>外出する時間</legend><div class="times"><select id="from" aria-label="出かける時刻"></select><span>から</span><select id="to" aria-label="帰る時刻"></select><span>まで</span></div></fieldset>
+  </form>
+</dialog>
+<script src="outfit.js"></script><script src="art.js"></script><script src="app.js"></script>
+</body>
+</html>
